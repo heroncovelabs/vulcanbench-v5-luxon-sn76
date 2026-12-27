@@ -139,12 +139,11 @@ export default class FixedOffsetZone extends Zone {
   }
 
   /**
-   * Return whether this Zone is valid:
-   * All fixed offset zones are valid.
+   * Return whether this Zone is valid: a fixed offset zone is only valid if its offset is a finite number.
    * @override
    * @type {boolean}
    */
   get isValid() {
-    return true;
+    return Number.isFinite(this.fixed);
   }
 }

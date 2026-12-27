@@ -129,6 +129,9 @@ export default class Formatter {
   num(n, p = 0, signDisplay = undefined) {
     // we get some perf out of doing this here, annoyingly
     if (this.opts.forceSimple) {
+      if (Object.is(n, -0) && signDisplay !== "never") {
+        return "-" + padStart(0, p);
+      }
       return padStart(n, p);
     }
 
@@ -412,7 +415,18 @@ export default class Formatter {
             // "auto" and "negative" are the same, but "auto" has better support
             signDisplay = "auto";
           }
-          return this.num(lildur.get(mapped) * inversionFactor, token.length, signDisplay);
+          let value = lildur.get(mapped) * inversionFactor;
+          // a negative duration can floor or shift its largest unit to +0, which would lose the sign
+          if (
+            this.opts.signMode === "negativeLargestOnly" &&
+            signDisplay === "auto" &&
+            info.isNegativeDuration &&
+            mapped === info.largestUnit &&
+            value === 0
+          ) {
+            value = -0;
+          }
+          return this.num(value, token.length, signDisplay);
         } else {
           return token;
         }

@@ -209,6 +209,33 @@ function removeZeroes(vals) {
   return newVals;
 }
 
+// Expands the exponential notation Number#toString can emit into plain decimal notation,
+// moving the decimal point rather than reparsing so the significant digits stay exact.
+// Negative exponents needing more than 20 fractional digits are rounded to 20 decimals,
+// since the ISO 8601 duration parser only accepts up to 20 fractional digits
+function toDecimalString(n) {
+  const str = String(n);
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(str);
+  if (!match) {
+    return str;
+  }
+
+  const sign = match[1],
+    digits = match[2] + (match[3] || ""),
+    point = match[2].length + Number(match[4]);
+
+  if (point <= 0) {
+    if (-point + digits.length > 20) {
+      return n.toFixed(20).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+    }
+    return `${sign}0.${"0".repeat(-point)}${digits}`;
+  } else if (point >= digits.length) {
+    return `${sign}${digits}${"0".repeat(point - digits.length)}`;
+  } else {
+    return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
+  }
+}
+
 /**
  * A Duration object represents a period of time, like "2 months" or "1 day, 1 hour". Conceptually, it's just a map of units to their quantities, accompanied by some additional configuration and methods for creating, parsing, interrogating, transforming, and formatting them. They can be used on their own or in conjunction with other Luxon types; for example, you can use {@link DateTime#plus} to add a Duration object to a DateTime, producing another DateTime.
  *
@@ -566,18 +593,19 @@ export default class Duration {
     if (!this.isValid) return null;
 
     let s = "P";
-    if (this.years !== 0) s += this.years + "Y";
-    if (this.months !== 0 || this.quarters !== 0) s += this.months + this.quarters * 3 + "M";
-    if (this.weeks !== 0) s += this.weeks + "W";
-    if (this.days !== 0) s += this.days + "D";
+    if (this.years !== 0) s += toDecimalString(this.years) + "Y";
+    if (this.months !== 0 || this.quarters !== 0)
+      s += toDecimalString(this.months + this.quarters * 3) + "M";
+    if (this.weeks !== 0) s += toDecimalString(this.weeks) + "W";
+    if (this.days !== 0) s += toDecimalString(this.days) + "D";
     if (this.hours !== 0 || this.minutes !== 0 || this.seconds !== 0 || this.milliseconds !== 0)
       s += "T";
-    if (this.hours !== 0) s += this.hours + "H";
-    if (this.minutes !== 0) s += this.minutes + "M";
+    if (this.hours !== 0) s += toDecimalString(this.hours) + "H";
+    if (this.minutes !== 0) s += toDecimalString(this.minutes) + "M";
     if (this.seconds !== 0 || this.milliseconds !== 0)
       // this will handle "floating point madness" by removing extra decimal places
       // https://stackoverflow.com/questions/588004/is-floating-point-math-broken
-      s += roundTo(this.seconds + this.milliseconds / 1000, 3) + "S";
+      s += toDecimalString(roundTo(this.seconds + this.milliseconds / 1000, 3)) + "S";
     if (s === "P") s += "T0S";
     return s;
   }
